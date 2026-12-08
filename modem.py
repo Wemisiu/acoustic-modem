@@ -3,10 +3,10 @@ import time
 import numpy as np
 import sounddevice as sd
 
-# --- Physical Layer (Layer 1) Constants ---
+
 SAMPLE_RATE = 44100
-BIT_DURATION = 0.04        # 40 ms per bit (25 bps)
-PREAMBLE_DURATION = 0.30   # 300 ms wake-up tone
+BIT_DURATION = 0.04       
+PREAMBLE_DURATION = 0.30   
 
 FREQ_PREAMBLE = 1200
 FREQ_0 = 1800
@@ -14,17 +14,15 @@ FREQ_1 = 2400
 
 SAMPLES_PER_BIT = int(SAMPLE_RATE * BIT_DURATION)
 
-# --- Data Link & Transport Constants ---
-SFD = 0x7E                 # Start Frame Delimiter (01111110)
+
+SFD = 0x7E                
 TYPE_DATA = 0x01
 TYPE_ACK = 0x02
 TIMEOUT_SEC = 2.5
 MAX_RETRIES = 5
 
 
-# ==========================================
-# DATA LINK LAYER: CRC-8 & Framing
-# ==========================================
+
 def compute_crc8(data: bytes) -> int:
     crc = 0x00
     for byte in data:
@@ -45,9 +43,6 @@ def build_frame(frame_type: int, seq: int, payload: bytes = b"") -> str:
     return "".join(f"{b:08b}" for b in full_frame)
 
 
-# ==========================================
-# PHYSICAL LAYER: BFSK Modulation & Demod
-# ==========================================
 def generate_tone(freq: float, duration: float) -> np.ndarray:
     t = np.linspace(0, duration, int(SAMPLE_RATE * duration), endpoint=False)
     wave = 0.75 * np.sin(2 * np.pi * freq * t)
@@ -69,7 +64,7 @@ def transmit_bits(bitstring: str):
 
     audio = np.concatenate(signal).astype(np.float32)
     sd.play(audio, SAMPLE_RATE)
-    sd.wait()  # Half-duplex block: prevents self-echo capture
+    sd.wait()  
 
 
 def get_freq_energy(samples: np.ndarray, target_freq: float) -> float:
@@ -110,9 +105,8 @@ def listen_for_frame(timeout: float | None = None):
             e0 = get_freq_energy(samples, FREQ_0)
             e1 = get_freq_energy(samples, FREQ_1)
 
-            # Detect 1200 Hz wake-up preamble
+           
             if e_pre > 4.5 and e_pre > (e0 * 2.0) and e_pre > (e1 * 2.0):
-                # Skip remainder of 300 ms preamble
                 rem_samples = int(SAMPLE_RATE * (PREAMBLE_DURATION - 0.04))
                 stream.read(rem_samples)
 
@@ -149,10 +143,6 @@ def listen_for_frame(timeout: float | None = None):
 
                 return (f_type, seq, bytes(payload_bytes))
 
-
-# ==========================================
-# TRANSPORT LAYER: Stop-and-Wait ARQ
-# ==========================================
 def run_sender():
     seq = 0
     print("=== Acoustic Modem SENDER (Stop-and-Wait ARQ) ===")
@@ -177,7 +167,7 @@ def run_sender():
                 r_type, r_seq, _ = reply
                 if r_type == TYPE_ACK and r_seq == seq:
                     print(f"[RDT] ACK {seq} received! Delivery confirmed.")
-                    seq = 1 - seq  # Flip sequence bit (0 <-> 1)
+                    seq = 1 - seq  
                     break
                 else:
                     print(f"[RDT] Unexpected frame (Type={r_type}, Seq={r_seq}), ignoring.")
@@ -206,7 +196,6 @@ def run_receiver():
                 else:
                     print(f"[RDT] Duplicate Frame (Seq={seq}) detected -> Re-sending ACK {seq}")
 
-                # Brief pause so sender switches from speaker to mic before ACK plays
                 time.sleep(0.25)
                 print(f"[RDT] Transmitting ACK {seq}...")
                 ack_bits = build_frame(TYPE_ACK, seq)
